@@ -7,11 +7,15 @@ class VinylCollectionApp {
         this.selectedAlbum = null;
         this.folders = new Set();
         this.currentFolder = 'all';
+        this.albumCache = new Map(); // release id -> cover and links already looked up
 
         this.init();
     }
 
     async init() {
+        Room.setup();
+        this.renderAlbums([]);
+        this.renderAlbumDetails(null);
         await this.loadData();
         this.setupEventListeners();
         this.populateFolderFilter();
@@ -92,11 +96,13 @@ class VinylCollectionApp {
         document.getElementById('folderFilter').addEventListener('change', (e) => {
             this.currentFolder = e.target.value;
             this.filterByFolder();
+            Room.lookUp();
         });
 
         // Artist search
         document.getElementById('artistSearch').addEventListener('input', (e) => {
             this.filterArtists(e.target.value);
+            Room.lookUp();
         });
 
         // Mobile navigation - Back buttons
@@ -109,28 +115,29 @@ class VinylCollectionApp {
         });
     }
 
-    // Mobile navigation helper
+    // On phones the room is shown one spot at a time: wall, carpet, turntable.
     navigateToPane(pane) {
-        const artistPane = document.querySelector('.artist-pane');
-        const albumPane = document.querySelector('.album-pane');
-        const detailsPane = document.querySelector('.details-pane');
+        const changed = document.body.dataset.pane !== pane;
+        document.body.dataset.pane = pane;
+        if (changed && this.isPhone()) {
+            window.scrollTo(0, 0);
+            if (pane === 'artists') Room.returnToWall();
+        }
+    }
 
-        // Remove active class from all panes first
-        artistPane.classList.remove('active');
-        albumPane.classList.remove('active');
-        detailsPane.classList.remove('active');
+    isPhone() {
+        return window.matchMedia('(max-width: 768px)').matches;
+    }
 
-        if (pane === 'artists') {
-            // Show artists view (artist pane visible by default when no active classes)
-            // No active classes needed - artist pane shows by default
-        } else if (pane === 'albums') {
-            // Show albums view - hide artist pane, show album pane
-            artistPane.classList.add('active'); // This hides the artist pane
-            albumPane.classList.add('active'); // This shows the album pane
-        } else if (pane === 'details') {
-            // Show details view - hide other panes, show details pane
-            artistPane.classList.add('active'); // This hides the artist pane
-            detailsPane.classList.add('active'); // This shows the details pane
+    // On bigger screens, bring the carpet into view but keep some wall visible.
+    showFloor() {
+        if (this.isPhone()) return;
+        const floor = document.getElementById('floor').getBoundingClientRect();
+        const receiver = document.querySelector('.receiver').offsetHeight;
+        const wanted = Math.min(floor.bottom - window.innerHeight, floor.top - receiver - 40);
+        if (wanted > 0) {
+            const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            window.scrollBy({ top: wanted, behavior: calm ? 'auto' : 'smooth' });
         }
     }
 
@@ -167,17 +174,25 @@ class VinylCollectionApp {
     }
 
     filterArtists(searchTerm) {
-        const artistList = document.getElementById('artistList');
-        const items = artistList.querySelectorAll('.artist-item');
+        const term = searchTerm.toLowerCase();
+        const items = document.querySelectorAll('#artistList .artist-item');
+        let matches = 0;
 
         items.forEach(item => {
-            const artistName = item.querySelector('.artist-name').textContent.toLowerCase();
-            if (artistName.includes(searchTerm.toLowerCase())) {
-                item.style.display = 'block';
-            } else {
-                item.style.display = 'none';
-            }
+            item.hidden = !item.dataset.search.includes(term);
+            if (!item.hidden) matches++;
         });
+
+        this.showNoArtists(matches === 0);
+        Room.scroller.scrollLeft = 0;
+        Room.hang();
+    }
+
+    showNoArtists(show) {
+        const artistList = document.getElementById('artistList');
+        const note = artistList.querySelector('.no-artists');
+        if (note) note.remove();
+        if (show) artistList.insertAdjacentHTML('beforeend', '<li class="no-artists">No artists found</li>');
     }
 
     getArtists() {
@@ -198,77 +213,80 @@ class VinylCollectionApp {
 
     renderArtists() {
         const artistList = document.getElementById('artistList');
-        const artists = this.getArtists();
-
-        if (artists.length === 0) {
-            artistList.innerHTML = '<div class="empty-state"><p>No artists found</p></div>';
-            return;
-        }
-
         artistList.innerHTML = '';
 
-        artists.forEach(({ artist, albums }) => {
-            const li = document.createElement('li');
-            li.className = 'artist-item';
-            li.innerHTML = `
-                <span class="artist-name">${this.escapeHtml(artist)}</span>
-                <span class="artist-count">(${albums.length})</span>
-            `;
-
-            li.addEventListener('click', (e) => {
-                this.selectArtist(artist, albums, e);
-            });
-
+        this.getArtists().forEach(({ artist, albums }) => {
+            const li = Room.makePoster({ artist, albums });
+            li.querySelector('button').addEventListener('click', () => this.selectArtist(artist, albums, li));
             artistList.appendChild(li);
         });
+
+        // Keeps the current search applied and hangs the posters.
+        this.filterArtists(document.getElementById('artistSearch').value);
     }
 
-    selectArtist(artist, albums, event) {
+    selectArtist(artist, albums, item) {
         this.selectedArtist = artist;
         this.selectedAlbum = null;
 
-        // Update active state
-        document.querySelectorAll('.artist-item').forEach(item => {
-            item.classList.remove('active');
+        document.querySelectorAll('.artist-item').forEach(el => {
+            const active = el === item;
+            el.classList.toggle('active', active);
+            el.querySelector('button').setAttribute('aria-pressed', String(active));
         });
-
-        // Find the clicked artist item (event.target might be the span inside)
-        const clickedItem = event.currentTarget || event.target.closest('.artist-item');
-        if (clickedItem) {
-            clickedItem.classList.add('active');
-        }
 
         this.renderAlbums(albums);
         this.renderAlbumDetails(null);
 
-        // Mobile: Navigate to albums pane
         this.navigateToPane('albums');
+        this.showFloor();
     }
 
     renderAlbums(albums) {
         const albumList = document.getElementById('albumList');
+        const heading = document.getElementById('albumsHeading');
 
         if (albums.length === 0) {
-            albumList.innerHTML = '<div class="empty-state"><p>Select an artist to view their albums</p></div>';
+            heading.textContent = 'Albums';
+            const spines = PosterArt.random('crate');
+            albumList.className = 'album-list is-empty';
+            albumList.innerHTML = `
+                <div class="crate" aria-hidden="true">
+                    <div class="spines">${Array.from({ length: 34 }, () => `<i class="pal-${spines.int(0, 9)}" style="height:${spines.int(78, 100)}%;flex-grow:${spines.int(2, 5)}"></i>`).join('')}</div>
+                </div>
+                <p class="empty-note">Select an artist to view their albums</p>`;
             return;
         }
 
+        heading.textContent = albums[0].Artist;
+        albumList.className = albums.length < 3 ? 'album-list few' : 'album-list';
         albumList.innerHTML = '';
 
-        albums.forEach(album => {
-            const card = document.createElement('div');
-            card.className = 'album-card';
+        albums.forEach((album, index) => {
+            const card = document.createElement('button');
+            const style = PosterArt.sleeve(album, index);
+            const cached = this.albumCache.get(album.release_id);
+            const r = PosterArt.random(album.Title);
+            card.type = 'button';
+            card.className = `album-card pal-${style.palette}`;
+            card.style.setProperty('--tilt', `${r.range(-6, 6).toFixed(1)}deg`);
+            card.style.setProperty('--drop', `${r.range(-7, 9).toFixed(0)}px`);
+            card.style.setProperty('--deal', `${index * 45}ms`);
 
-            const year = album.Released || 'Unknown';
-            const format = album.Format || 'N/A';
+            const year = this.releaseYear(album);
 
             card.innerHTML = `
-                <div class="album-title">${this.escapeHtml(album.Title)}</div>
-                <div class="album-meta">
-                    <span class="album-year">${this.escapeHtml(year)}</span> •
-                    ${this.escapeHtml(album.Label)}
-                </div>
+                <span class="vinyl" aria-hidden="true"></span>
+                <span class="sleeve">
+                    ${PosterArt.draw(style.scene, album.Title, 'xMidYMin')}
+                    <span class="sleeve-print">
+                        <span class="album-title">${this.escapeHtml(album.Title)}</span>
+                        <span class="album-meta"><span class="album-year">${this.escapeHtml(year)}</span> • ${this.escapeHtml(album.Label)}</span>
+                    </span>
+                </span>
             `;
+            card.title = album.Title;
+            if (cached && cached.imageUrl) this.showCoverOnSleeve(card, cached.imageUrl);
 
             card.addEventListener('click', () => {
                 this.selectAlbum(album, card);
@@ -276,137 +294,164 @@ class VinylCollectionApp {
 
             albumList.appendChild(card);
         });
+        if (albums.length < 5) albumList.insertAdjacentHTML('beforeend', this.clutter());
+    }
+
+    // Once we've looked an album up, its sleeve on the carpet shows the real cover.
+    showCoverOnSleeve(card, imageUrl) {
+        const img = new Image();
+        img.className = 'sleeve-cover';
+        img.alt = '';
+        img.onload = () => {
+            card.querySelectorAll('.sleeve-cover').forEach(el => el.remove());
+            card.querySelector('.art').after(img);
+        };
+        img.src = imageUrl;
     }
 
     selectAlbum(album, cardElement) {
         this.selectedAlbum = album;
 
-        // Update active state
         document.querySelectorAll('.album-card').forEach(card => {
-            card.classList.remove('active');
+            const active = card === cardElement;
+            card.classList.toggle('active', active);
+            card.setAttribute('aria-pressed', String(active));
         });
-        cardElement.classList.add('active');
 
-        this.renderAlbumDetails(album);
+        this.renderAlbumDetails(album, cardElement);
 
-        // Mobile: Navigate to details pane
         this.navigateToPane('details');
+        this.showFloor();
     }
 
-    async renderAlbumDetails(album) {
+    turntable(discClass, disc) {
+        return `
+            <div class="deck" aria-hidden="true"><div class="turntable">
+                <div class="platter"><div class="disc ${discClass}">${disc}</div><i class="shine"></i><i class="spindle"></i></div>
+                <svg class="tonearm" viewBox="0 0 120 300"><defs><linearGradient id="chrome"><stop stop-color="#7d5a22"/><stop offset=".35" stop-color="#ffe9a8"/><stop offset=".6" stop-color="#b58232"/><stop offset="1" stop-color="#f1cb74"/></linearGradient></defs>
+                    <circle cx="84" cy="42" r="30" fill="#1f1b18"/><circle cx="84" cy="42" r="22" fill="url(#chrome)"/>
+                    <g class="arm"><rect x="74" y="2" width="20" height="24" rx="4" fill="#2b2622"/>
+                    <path d="M84 20V170Q84 190 70 208L52 232" fill="none" stroke="#8b8b8b" stroke-width="8" stroke-linecap="round"/>
+                    <path d="M83 20V170Q83 190 69 208L51 232" fill="none" stroke="#f4f4f4" stroke-width="3.4" stroke-linecap="round"/>
+                    <path d="M60 222L40 250L30 243L50 215Z" fill="#17130f"/></g>
+                    <circle cx="84" cy="42" r="9" fill="#e9e4da"/>
+                </svg>
+                <span class="pitch"></span><span class="power"></span>
+                <span class="sticker sticker-prog">Prog<br>Rock!</span>
+                <span class="sticker sticker-peace"><svg viewBox="-12 -12 24 24"><circle r="9.5"/><path d="M0 -9.5V9.5M0 0L-6.7 6.7M0 0L6.7 6.7"/></svg></span>
+            </div>${this.clutter()}</div>`;
+    }
+
+    // Stuff nobody picked up off the carpet.
+    clutter() {
+        const tape = (x, y, turn, colour, label) => `<g transform="translate(${x} ${y}) rotate(${turn})">
+            <rect x="-62" y="-39" width="124" height="78" rx="7" fill="#1d1a18"/><rect x="-54" y="-32" width="108" height="48" rx="4" fill="${colour}"/>
+            <rect x="-54" y="-32" width="108" height="17" fill="#fff6dd"/><text y="-19" text-anchor="middle" font-family="Permanent Marker" font-size="11.5" fill="#232a5c">${label}</text>
+            <rect x="-32" y="-9" width="64" height="20" rx="10" fill="#1d1a18"/><circle cx="-20" cy="1" r="7" fill="#fff6dd"/><circle cx="20" cy="1" r="7" fill="#fff6dd"/><circle cx="-20" cy="1" r="3" fill="#1d1a18"/><circle cx="20" cy="1" r="3" fill="#1d1a18"/>
+            <path d="M-34 39L-28 22H28L34 39Z" fill="#3a342f"/></g>`;
+        const pick = (x, y, turn, colour) => `<path d="M-13 -11Q0 -17 13 -11Q14 4 0 17Q-14 4 -13 -11Z" fill="${colour}" transform="translate(${x} ${y}) rotate(${turn})"/>`;
+        return `<svg class="clutter" viewBox="0 0 400 250" aria-hidden="true">
+            <path d="M118 196C150 244 210 236 214 196S262 150 300 178S372 214 396 190" fill="none" stroke="#17120f" stroke-width="5" stroke-linecap="round"/>
+            <path d="M34 150C14 42 164 20 172 126" fill="none" stroke="#17120f" stroke-width="17" stroke-linecap="round"/><path d="M36 138C24 50 156 32 168 118" fill="none" stroke="#8a4a20" stroke-width="6" stroke-linecap="round"/>
+            <g transform="rotate(-10 42 166)"><rect x="14" y="128" width="50" height="78" rx="23" fill="#17120f"/><rect x="6" y="138" width="24" height="58" rx="11" fill="#d9481c"/></g>
+            <g transform="rotate(8 168 160)"><rect x="140" y="120" width="50" height="78" rx="23" fill="#17120f"/><rect x="176" y="130" width="24" height="58" rx="11" fill="#d9481c"/></g>
+            ${tape(292, 62, -11, '#ee8a22', 'Prog Mix #7')}${tape(312, 138, 9, '#1f7a78', 'Road Trip')}
+            ${pick(226, 44, 20, '#f4c23a')}${pick(216, 118, -40, '#3ddc84')}${pick(102, 100, 65, '#ff5fc4')}${pick(376, 226, 12, '#f4c23a')}</svg>`;
+    }
+
+    async renderAlbumDetails(album, card) {
         const detailsPane = document.getElementById('albumDetails');
 
         if (!album) {
-            detailsPane.innerHTML = '<div class="empty-state"><p>Select an album to view details</p></div>';
+            detailsPane.className = 'album-details';
+            detailsPane.innerHTML = this.turntable('no-disc', '') + `
+                <div class="notebook"><div class="page"><p class="empty-state">Select an album to view details</p>
+                    <svg class="doodle" viewBox="0 0 200 120" aria-hidden="true"><path d="M20 92Q50 40 84 66T150 40M150 40L140 34M150 40L142 50M34 30l5 11 12 1-9 8 3 12-11-7-10 7 3-12-9-8 12-1ZM170 80c-8-12-24 0-10 12l10 9 10-9c14-12-2-24-10-12ZM70 20a9 9 0 1 0 1 0M80 28V6l12 4"/></svg></div></div>`;
             return;
         }
 
-        // Show loading state
-        detailsPane.innerHTML = '<div class="empty-state loading"><p>Loading album details...</p></div>';
-
-        // Fetch album data (Discogs + Wikipedia)
-        const albumData = await this.fetchAlbumData(album);
-
         const condition = this.getConditionClass(album['Collection Media Condition']);
         const sleeveCondition = this.getConditionClass(album['Collection Sleeve Condition']);
+        const row = (label, value) => `
+            <div class="detail-row">
+                <dt class="detail-label">${label}</dt>
+                <dd class="detail-value">${value}</dd>
+            </div>`;
+        const index = card ? Array.from(card.parentElement.children).indexOf(card) : 0;
+        const style = PosterArt.sleeve(album, index);
+        const art = PosterArt.draw(style.scene, album.Title, 'xMidYMid');
+        const discogsLink = album.release_id
+            ? `<a href="https://www.discogs.com/release/${encodeURIComponent(album.release_id)}" target="_blank" rel="noopener" class="wikipedia-link">View on Discogs</a>` : '';
 
-        let html = `
-            <div class="details-header">
-                <h2 class="details-title">${this.escapeHtml(album.Title)}</h2>
-                <p class="details-artist">by ${this.escapeHtml(album.Artist)}</p>
-            </div>
+        detailsPane.className = 'album-details playing';
+        detailsPane.innerHTML = this.turntable(`pal-${style.palette}`, art) + `
+            <div class="notebook"><div class="page">
+                <div class="details-header">
+                    <div class="album-cover-section">
+                        <span class="paperclip" aria-hidden="true"></span>
+                        <div class="cover-frame pal-${style.palette}">${art}</div>
+                        <p class="cover-status" role="status">Finding the cover...</p>
+                    </div>
+                    <div class="details-names">
+                        <h2 class="details-title">${this.escapeHtml(album.Title)}</h2>
+                        <p class="details-artist">by ${this.escapeHtml(album.Artist)}</p>
+                        <div class="links"><span id="wikiLink"></span>${discogsLink}</div>
+                    </div>
+                </div>
 
-            <div class="album-cover-section">
-        `;
+                <h3>Album Information</h3>
+                <dl>
+                    ${row('Artist', this.escapeHtml(album.Artist))}
+                    ${row('Title', this.escapeHtml(album.Title))}
+                    ${row('Label', this.escapeHtml(album.Label))}
+                    ${row('Released', this.escapeHtml(this.releaseYear(album)))}
+                    ${row('Format', this.escapeHtml(album.Format))}
+                    ${row('Catalog #', this.escapeHtml(album['Catalog#']))}
+                    ${row('Folder', this.escapeHtml(album.CollectionFolder))}
+                </dl>
 
-        if (albumData.imageUrl) {
-            html += `<img src="${albumData.imageUrl}" alt="${this.escapeHtml(album.Title)}" class="album-cover" onerror="this.parentElement.innerHTML='<div class=\\'cover-loading\\'>Album cover not available</div>'">`;
-        } else {
-            html += `<div class="cover-loading">Album cover not available</div>`;
+                <h3>Collection Details</h3>
+                <dl>
+                    ${row('Media Condition', `<span class="condition-badge ${condition}">${this.escapeHtml(album['Collection Media Condition'] || 'Not specified')}</span>`)}
+                    ${row('Sleeve Condition', `<span class="condition-badge ${sleeveCondition}">${this.escapeHtml(album['Collection Sleeve Condition'] || 'Not specified')}</span>`)}
+                    ${row('Date Added', this.formatDate(album['Date Added']))}
+                    ${album['Collection Notes'] ? row('Notes', this.escapeHtml(album['Collection Notes'])) : ''}
+                </dl>
+            </div></div>`;
+
+        // The notes are up already; the cover and links arrive when they're found.
+        let albumData = this.albumCache.get(album.release_id);
+        if (!albumData) {
+            albumData = await this.fetchAlbumData(album);
+            if (albumData.imageUrl && album.release_id) this.albumCache.set(album.release_id, albumData);
         }
-
-        // Add external links
-        html += `<div style="margin-top: 1rem;">`;
+        if (this.selectedAlbum !== album) return; // another record went on in the meantime
 
         if (albumData.wikiPageUrl) {
-            html += `<a href="${albumData.wikiPageUrl}" target="_blank" class="wikipedia-link" style="margin-right: 1rem;">View on Wikipedia</a>`;
+            document.getElementById('wikiLink').outerHTML =
+                `<a href="${this.escapeHtml(albumData.wikiPageUrl)}" target="_blank" rel="noopener" class="wikipedia-link">View on Wikipedia</a>`;
         }
 
-        if (album.release_id) {
-            html += `<a href="https://www.discogs.com/release/${album.release_id}" target="_blank" class="wikipedia-link">View on Discogs</a>`;
+        const status = detailsPane.querySelector('.cover-status');
+        if (!albumData.imageUrl) {
+            status.textContent = 'Album cover not available';
+            return;
         }
 
-        html += `</div></div>`;
-
-        // Album Information
-        html += `
-            <div class="details-section">
-                <h3>Album Information</h3>
-                <div class="detail-row">
-                    <span class="detail-label">Artist:</span>
-                    <span class="detail-value">${this.escapeHtml(album.Artist)}</span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">Title:</span>
-                    <span class="detail-value">${this.escapeHtml(album.Title)}</span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">Label:</span>
-                    <span class="detail-value">${this.escapeHtml(album.Label)}</span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">Released:</span>
-                    <span class="detail-value">${this.escapeHtml(album.Released || 'Unknown')}</span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">Format:</span>
-                    <span class="detail-value">${this.escapeHtml(album.Format)}</span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">Catalog #:</span>
-                    <span class="detail-value">${this.escapeHtml(album['Catalog#'])}</span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">Folder:</span>
-                    <span class="detail-value">${this.escapeHtml(album.CollectionFolder)}</span>
-                </div>
-            </div>
-        `;
-
-        // Collection Details
-        html += `
-            <div class="details-section">
-                <h3>Collection Details</h3>
-                <div class="detail-row">
-                    <span class="detail-label">Media Condition:</span>
-                    <span class="detail-value">
-                        <span class="condition-badge ${condition}">
-                            ${this.escapeHtml(album['Collection Media Condition'] || 'Not specified')}
-                        </span>
-                    </span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">Sleeve Condition:</span>
-                    <span class="detail-value">
-                        <span class="condition-badge ${sleeveCondition}">
-                            ${this.escapeHtml(album['Collection Sleeve Condition'] || 'Not specified')}
-                        </span>
-                    </span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">Date Added:</span>
-                    <span class="detail-value">${this.formatDate(album['Date Added'])}</span>
-                </div>
-                ${album['Collection Notes'] ? `
-                <div class="detail-row">
-                    <span class="detail-label">Notes:</span>
-                    <span class="detail-value">${this.escapeHtml(album['Collection Notes'])}</span>
-                </div>
-                ` : ''}
-            </div>
-        `;
-
-        detailsPane.innerHTML = html;
+        const cover = new Image();
+        cover.className = 'album-cover';
+        cover.alt = `${album.Title} cover`;
+        cover.onload = () => {
+            if (this.selectedAlbum !== album) return;
+            const onDisc = cover.cloneNode();
+            onDisc.alt = '';
+            detailsPane.querySelector('.cover-frame').replaceChildren(cover);
+            detailsPane.querySelector('.disc').replaceChildren(onDisc);
+            status.remove();
+            if (card) this.showCoverOnSleeve(card, albumData.imageUrl);
+        };
+        cover.onerror = () => { status.textContent = 'Album cover not available'; };
+        cover.src = albumData.imageUrl;
     }
 
     async fetchAlbumData(album) {
@@ -505,6 +550,11 @@ class VinylCollectionApp {
         }
 
         return result;
+    }
+
+    // Discogs exports a 0 when it doesn't know the year.
+    releaseYear(album) {
+        return album.Released && album.Released !== '0' ? album.Released : 'Unknown';
     }
 
     getConditionClass(condition) {

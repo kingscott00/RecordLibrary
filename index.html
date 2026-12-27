@@ -2,71 +2,125 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#3a1c0e">
     <title>Scott's Vinyl Collection</title>
+    <link rel="preload" href="fonts/shrikhand.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="styles.css">
+    <script>
+        // Restore the blacklight before first paint so the room doesn't flash.
+        try { if (localStorage.getItem('blacklight') === 'on') document.documentElement.classList.add('blacklight'); } catch (e) {}
+    </script>
 </head>
-<body>
-    <div class="container">
-        <header>
-            <h1>🎵 Scott's Vinyl Collection</h1>
-            <div class="filter-section">
-                <label for="folderFilter">Filter by Folder:</label>
-                <select id="folderFilter">
-                    <option value="all">All Records</option>
-                </select>
-                <span class="record-count" id="recordCount"></span>
+<body data-pane="artists">
+    <header class="ceiling">
+        <h1>Scott's Vinyl Collection</h1>
+        <button type="button" class="light-switch" id="lightSwitch" aria-pressed="false">
+            <span class="switch-plate" aria-hidden="true"><span class="switch-toggle"></span></span>
+            <span class="switch-label">Blacklight</span>
+        </button>
+    </header>
+
+    <main>
+        <!-- The wall: every artist is a poster -->
+        <section class="wall" data-pane="artists" aria-labelledby="artistsHeading">
+            <h2 id="artistsHeading" class="visually-hidden">Artists</h2>
+            <div class="string-lights" id="stringLights" aria-hidden="true"></div>
+            <div class="disco" aria-hidden="true"><i></i></div>
+
+            <div class="wall-scroller" id="wallScroller">
+                <ul id="artistList" class="artist-list"></ul>
             </div>
-        </header>
 
-        <main class="three-pane-layout">
-            <!-- Left Pane: Artists -->
-            <aside class="artist-pane" data-pane="artists">
-                <div class="pane-header">
-                    <button class="back-button" id="backToArtists" style="display: none;">
-                        ← Back
-                    </button>
-                    <h2>Artists</h2>
-                </div>
-                <div class="search-box">
-                    <input type="text" id="artistSearch" placeholder="Search artists...">
-                </div>
-                <ul id="artistList" class="artist-list">
-                    <!-- Artists will be populated here -->
-                </ul>
-            </aside>
+            <button type="button" class="lava-lamp" id="lavaLamp" aria-label="Change the lava lamp colour">
+                <svg viewBox="0 0 90 230" aria-hidden="true">
+                    <defs>
+                        <filter id="goo" x="-30%" y="-10%" width="160%" height="120%">
+                            <feGaussianBlur in="SourceGraphic" stdDeviation="5"/>
+                            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -9"/>
+                        </filter>
+                        <clipPath id="glass"><path d="M31 34H59L74 158H16Z"/></clipPath>
+                        <linearGradient id="metal" x1="0" x2="1">
+                            <stop offset="0" stop-color="#6b4a1c"/><stop offset=".25" stop-color="#ffe9a8"/>
+                            <stop offset=".5" stop-color="#b58232"/><stop offset=".8" stop-color="#f1cb74"/><stop offset="1" stop-color="#5c3d14"/>
+                        </linearGradient>
+                        <linearGradient id="liquid" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" class="liquid-top"/><stop offset="1" class="liquid-bottom"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M31 34H59L74 158H16Z" fill="url(#liquid)"/>
+                    <g clip-path="url(#glass)"><g filter="url(#goo)" class="lava">
+                        <ellipse cx="45" cy="160" rx="32" ry="14"/><ellipse cx="45" cy="34" rx="13" ry="6"/>
+                        <circle class="blob b1" cx="40" cy="150" r="13"/><circle class="blob b2" cx="52" cy="150" r="10"/>
+                        <circle class="blob b3" cx="46" cy="150" r="8"/><circle class="blob b4" cx="36" cy="150" r="6"/>
+                    </g></g>
+                    <path d="M36 40L26 150" stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"/>
+                    <path d="M33 14H57L60 36H30Z" fill="url(#metal)"/>
+                    <path d="M15 156H75L62 190L78 228H12L28 190Z" fill="url(#metal)"/>
+                </svg>
+            </button>
 
-            <!-- Middle Pane: Albums -->
+            <button type="button" class="cat" id="cat" aria-label="Pet the cat">
+                <svg viewBox="0 0 190 170" aria-hidden="true">
+                    <path class="cat-tail" d="M150 100C182 104 176 134 166 146S158 168 170 164"/>
+                    <path class="cat-fur" d="M22 104C16 74 34 58 62 60C90 44 140 50 156 84Q160 98 156 104Z"/>
+                    <path class="cat-fur" d="M10 66L8 28L30 42Q42 38 54 42L74 26L74 66Q74 92 42 92Q12 90 10 66Z"/>
+                    <path d="M13 44L12 35L22 42ZM70 43L70 34L60 41Z" fill="#c76a7a"/>
+                    <g class="cat-eyes"><ellipse cx="29" cy="62" rx="7" ry="6"/><ellipse cx="55" cy="62" rx="7" ry="6"/></g>
+                    <g class="cat-pupils"><ellipse cx="29" cy="62" rx="1.8" ry="5"/><ellipse cx="55" cy="62" rx="1.8" ry="5"/></g>
+                    <path d="M39 72H45L42 76Z" fill="#c76a7a"/>
+                    <path d="M22 74L2 70M22 78L3 82M62 74L82 70M62 78L81 82" stroke="#d8c6b0" stroke-width="1"/>
+                    <path class="cat-paws" d="M30 104Q30 94 42 95Q52 95 52 104ZM56 104Q56 94 68 95Q78 95 78 104Z"/>
+                </svg>
+                <span class="purr" aria-hidden="true">purrrr</span>
+            </button>
+        </section>
+
+        <!-- The receiver: folder selector, tuner (the wall's scrollbar) and search -->
+        <section class="receiver" data-pane="artists" aria-label="Find records">
+            <div class="faceplate">
+                <div class="meters" aria-hidden="true">
+                    <div class="vu"><i></i></div><div class="vu"><i></i></div>
+                </div>
+                <div class="control folder-control">
+                    <label for="folderFilter">Folder</label>
+                    <select id="folderFilter">
+                        <option value="all">All Records</option>
+                    </select>
+                </div>
+                <div class="tuner">
+                    <div class="tuner-glass">
+                        <div class="tuner-readout"><span id="tunerStation" aria-hidden="true"></span><span class="record-count" id="recordCount" role="status"></span></div>
+                        <div class="tuner-letters" id="tunerLetters" aria-hidden="true"></div>
+                        <div class="tuner-needle" aria-hidden="true"></div>
+                    </div>
+                    <input type="range" id="tuner" min="0" max="1000" value="0" aria-label="Scroll along the wall of artists">
+                </div>
+                <div class="control search-control">
+                    <label for="artistSearch">Search</label>
+                    <input type="text" id="artistSearch" placeholder="Search artists..." autocomplete="off" spellcheck="false">
+                </div>
+                <div class="knob" aria-hidden="true"></div>
+            </div>
+        </section>
+
+        <!-- The floor: album sleeves on the carpet, then the turntable and notebook -->
+        <div class="floor" id="floor">
             <section class="album-pane" data-pane="albums">
-                <div class="pane-header">
-                    <button class="back-button" id="backToAlbums">
-                        ← Back to Artists
-                    </button>
-                    <h2>Albums</h2>
-                </div>
-                <div id="albumList" class="album-list">
-                    <div class="empty-state">
-                        <p>Select an artist to view their albums</p>
-                    </div>
-                </div>
+                <button type="button" class="back-button" id="backToAlbums">← Back to Artists</button>
+                <h2 class="floor-heading" id="albumsHeading">Albums</h2>
+                <div id="albumList" class="album-list"></div>
             </section>
 
-            <!-- Right Pane: Album Details -->
-            <section class="details-pane" data-pane="details">
-                <div class="pane-header">
-                    <button class="back-button" id="backToDetails">
-                        ← Back to Albums
-                    </button>
-                </div>
-                <div id="albumDetails" class="album-details">
-                    <div class="empty-state">
-                        <p>Select an album to view details</p>
-                    </div>
-                </div>
+            <section class="details-pane" data-pane="details" aria-label="Album details">
+                <button type="button" class="back-button" id="backToDetails">← Back to Albums</button>
+                <div id="albumDetails" class="album-details"></div>
             </section>
-        </main>
-    </div>
+        </div>
+    </main>
 
+    <script src="art.js"></script>
+    <script src="room.js"></script>
     <script src="app.js"></script>
 </body>
 </html>
