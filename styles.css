@@ -550,8 +550,17 @@ body:has(.playing) .vu + .vu i { animation-duration: 1.35s; }
 .sleeve .art, .sleeve-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sleeve-print { position: relative; margin-top: auto; padding: 7px 9px 8px; background: var(--d0); color: var(--d3); }
 .blacklight .sleeve-print { background: var(--n0); color: var(--n3); }
+/* A real cover gets the whole sleeve, with the title on a label below it. */
+.has-cover { margin-bottom: 52px; }
+.has-cover .sleeve { overflow: visible; }
+.has-cover .sleeve-cover { border-radius: 2px; }
+.has-cover .sleeve-print {
+    position: absolute; z-index: 1; left: 5px; right: 5px; top: calc(100% - 7px); margin: 0; padding: 4px 8px 5px;
+    border-radius: 2px; box-shadow: 1px 3px 6px rgba(0, 0, 0, .45);
+}
 .album-title, .album-meta { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .album-title { font-size: 1rem; line-height: 1.12; -webkit-line-clamp: 3; }
+.has-cover .album-title { font-size: .88rem; -webkit-line-clamp: 2; }
 .album-meta { font: 400 .92rem/1.2 'Patrick Hand', cursive; -webkit-line-clamp: 1; margin-top: 2px; }
 
 /* A milk crate, before anyone's picked an artist. */

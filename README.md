@@ -10,7 +10,7 @@ A 1977 bedroom for browsing a vinyl collection exported from Discogs: wood panel
 - **The Carpet**: The selected artist's albums, dealt out as record sleeves
 - **The Turntable and Notebook**: The selected album spins as a picture disc, with its details in a spiral notebook, including both the original release date and the year of the pressing
 - **Blacklight Mode**: Flip the light switch and everything glows
-- **Cover Art and Links**: Covers from Discogs or Wikipedia, with links to both
+- **Cover Art and Links**: Real covers from the Cover Art Archive or Wikipedia, with links to Wikipedia and Discogs. Records without one keep a drawn sleeve
 - **Works Everywhere**: Desktop, iPad, and phone (one spot in the room at a time)
 - **Static Site**: No server required - host on GitHub Pages
 
@@ -49,6 +49,8 @@ The collection data is loaded from `scottking11-collection-20251121-1936.csv`, e
 
 When each album first came out is in `original-release-dates.csv`, matched by `release_id`. Dates can be `1976`, `1976-02`, or `1976-02-13`. Records that aren't listed, or have no date there (most of the classical ones), use the pressing year instead. After a new Discogs export, add a line for each new record.
 
+`covers.csv` says which Cover Art Archive cover each record has, also by `release_id`. A record without one falls back to Wikipedia when you open it.
+
 Where a record sits on the shelf:
 
 - **Classical**: anything in the Classical folder
@@ -61,7 +63,7 @@ Artists are filed by their name as printed, ignoring a leading "The", so The Bea
 ## Technologies
 
 - Pure HTML, CSS, and JavaScript (no frameworks required)
-- Discogs and Wikipedia APIs for album artwork
+- Cover Art Archive and Wikipedia for album artwork
 - Generated SVG posters and a canvas-drawn carpet
 - Modern ES6+ JavaScript
 

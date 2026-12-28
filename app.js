@@ -38,7 +38,7 @@ class VinylCollectionApp {
             const response = await fetch('scottking11-collection-20251121-1936.csv');
             const csvText = await response.text();
             this.records = this.parseCSV(csvText);
-            await this.addOriginalReleases();
+            await this.addExtras();
             this.organise();
             this.filteredRecords = [...this.records];
 
@@ -54,23 +54,31 @@ class VinylCollectionApp {
         }
     }
 
-    // Discogs exports the date of the pressing. When the album first came out
-    // lives in its own file, so a new export never overwrites it.
-    async addOriginalReleases() {
-        const dates = new Map();
-        try {
-            const response = await fetch('original-release-dates.csv');
-            if (response.ok) {
-                this.parseCSV(await response.text()).forEach(row => dates.set(row.release_id, row['Original Release']));
-            }
-        } catch (error) {
-            console.error('Error loading original release dates:', error);
-        }
+    // Discogs exports the date of the pressing. When the album first came out,
+    // and which cover it has, live in their own files so a new export never
+    // overwrites them.
+    async addExtras() {
+        const [dates, covers] = await Promise.all([
+            this.loadExtra('original-release-dates.csv', 'Original Release'),
+            this.loadExtra('covers.csv', 'Cover')
+        ]);
         this.records.forEach(record => {
             record.original = dates.get(record.release_id) || '';
+            record.cover = covers.get(record.release_id) || '';
             record.sortDate = record.original || (this.releaseYear(record) === 'Unknown' ? '9999' : record.Released);
             record.albumYear = record.original ? record.original.slice(0, 4) : this.releaseYear(record);
         });
+    }
+
+    async loadExtra(file, column) {
+        const values = new Map();
+        try {
+            const response = await fetch(file);
+            if (response.ok) this.parseCSV(await response.text()).forEach(row => values.set(row.release_id, row[column]));
+        } catch (error) {
+            console.error(`Error loading ${file}:`, error);
+        }
+        return values;
     }
 
     // Put everything in shelf order and work out where each record lives:
@@ -402,7 +410,8 @@ class VinylCollectionApp {
                 </span>
             `;
             card.title = album.Title;
-            if (cached && cached.imageUrl) this.showCoverOnSleeve(card, cached.imageUrl);
+            const coverUrl = this.coverUrl(album) || (cached && cached.imageUrl);
+            if (coverUrl) this.showCoverOnSleeve(card, coverUrl);
 
             card.addEventListener('click', () => {
                 this.selectAlbum(album, card);
@@ -421,6 +430,7 @@ class VinylCollectionApp {
         img.onload = () => {
             card.querySelectorAll('.sleeve-cover').forEach(el => el.remove());
             card.querySelector('.art').after(img);
+            card.classList.add('has-cover');
         };
         img.src = imageUrl;
     }
@@ -538,10 +548,13 @@ class VinylCollectionApp {
             </div></div>`;
 
         // The notes are up already; the cover and links arrive when they're found.
+        const known = this.coverUrl(album);
+        if (known) this.showCover(album, card, known);
+
         let albumData = this.albumCache.get(album.release_id);
         if (!albumData) {
             albumData = await this.fetchAlbumData(album);
-            if (albumData.imageUrl && album.release_id) this.albumCache.set(album.release_id, albumData);
+            if (albumData.wikiPageUrl && album.release_id) this.albumCache.set(album.release_id, albumData);
         }
         if (this.selectedAlbum !== album) return; // another record went on in the meantime
 
@@ -549,9 +562,14 @@ class VinylCollectionApp {
             document.getElementById('wikiLink').outerHTML =
                 `<a href="${this.escapeHtml(albumData.wikiPageUrl)}" target="_blank" rel="noopener" class="wikipedia-link">View on Wikipedia</a>`;
         }
+        if (!known) this.showCover(album, card, albumData.imageUrl);
+    }
 
+    // Puts the cover in the notebook, on the turntable, and on its sleeve.
+    showCover(album, card, imageUrl) {
+        const detailsPane = document.getElementById('albumDetails');
         const status = detailsPane.querySelector('.cover-status');
-        if (!albumData.imageUrl) {
+        if (!imageUrl) {
             status.textContent = 'Album cover not available';
             return;
         }
@@ -566,108 +584,40 @@ class VinylCollectionApp {
             detailsPane.querySelector('.cover-frame').replaceChildren(cover);
             detailsPane.querySelector('.disc').replaceChildren(onDisc);
             status.remove();
-            if (card) this.showCoverOnSleeve(card, albumData.imageUrl);
+            if (card && !card.querySelector('.sleeve-cover')) this.showCoverOnSleeve(card, imageUrl);
         };
         cover.onerror = () => { status.textContent = 'Album cover not available'; };
-        cover.src = albumData.imageUrl;
+        cover.src = imageUrl;
     }
 
+    // The cover comes from the Cover Art Archive when we know which one it is
+    // (covers.csv). Wikipedia supplies the link, and a cover for the rest.
     async fetchAlbumData(album) {
-        let result = {
-            imageUrl: null,
-            wikiPageUrl: null
-        };
+        const result = { imageUrl: this.coverUrl(album), wikiPageUrl: null };
+        const wikipedia = params => fetch(`https://en.wikipedia.org/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', origin: '*', ...params })}`)
+            .then(response => response.json());
 
-        // First, try to get data from Discogs API using release_id
-        if (album.release_id) {
-            try {
-                const discogsUrl = `https://api.discogs.com/releases/${album.release_id}`;
-                const response = await fetch(discogsUrl, {
-                    headers: {
-                        'User-Agent': 'VinylCollectionApp/1.0'
-                    }
-                });
+        try {
+            const found = await wikipedia({ list: 'search', srsearch: `${album.Artist} ${album.Title} album` });
+            if (found.query.search.length === 0) return result;
 
-                if (response.ok) {
-                    const data = await response.json();
+            const pageTitle = found.query.search[0].title;
+            result.wikiPageUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(pageTitle.replace(/ /g, '_'))}`;
 
-                    // Get the primary image (cover)
-                    if (data.images && data.images.length > 0) {
-                        // Find primary image or use first one
-                        const primaryImage = data.images.find(img => img.type === 'primary') || data.images[0];
-                        result.imageUrl = primaryImage.uri;
-                    }
-                }
-            } catch (error) {
-                console.error('Error fetching Discogs data:', error);
+            if (!result.imageUrl) {
+                const images = await wikipedia({ titles: pageTitle, prop: 'pageimages', pithumbsize: '500' });
+                const { thumbnail } = Object.values(images.query.pages)[0];
+                if (thumbnail) result.imageUrl = thumbnail.source;
             }
-        }
-
-        // If no image from Discogs, try Wikipedia as fallback
-        if (!result.imageUrl) {
-            try {
-                const searchQuery = `${album.Artist} ${album.Title} album`;
-                const searchUrl = `https://en.wikipedia.org/w/api.php?` +
-                    `action=query&` +
-                    `list=search&` +
-                    `srsearch=${encodeURIComponent(searchQuery)}&` +
-                    `format=json&` +
-                    `origin=*`;
-
-                const searchResponse = await fetch(searchUrl);
-                const searchData = await searchResponse.json();
-
-                if (searchData.query.search.length > 0) {
-                    const pageTitle = searchData.query.search[0].title;
-                    result.wikiPageUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(pageTitle.replace(/ /g, '_'))}`;
-
-                    // Get page images
-                    const imageUrl = `https://en.wikipedia.org/w/api.php?` +
-                        `action=query&` +
-                        `titles=${encodeURIComponent(pageTitle)}&` +
-                        `prop=pageimages&` +
-                        `pithumbsize=500&` +
-                        `format=json&` +
-                        `origin=*`;
-
-                    const imageResponse = await fetch(imageUrl);
-                    const imageData = await imageResponse.json();
-
-                    const pages = imageData.query.pages;
-                    const pageId = Object.keys(pages)[0];
-                    const thumbnail = pages[pageId].thumbnail;
-
-                    if (thumbnail) {
-                        result.imageUrl = thumbnail.source;
-                    }
-                }
-            } catch (error) {
-                console.error('Error fetching Wikipedia data:', error);
-            }
-        } else {
-            // Still get Wikipedia link even if we have Discogs image
-            try {
-                const searchQuery = `${album.Artist} ${album.Title} album`;
-                const searchUrl = `https://en.wikipedia.org/w/api.php?` +
-                    `action=query&` +
-                    `list=search&` +
-                    `srsearch=${encodeURIComponent(searchQuery)}&` +
-                    `format=json&` +
-                    `origin=*`;
-
-                const searchResponse = await fetch(searchUrl);
-                const searchData = await searchResponse.json();
-
-                if (searchData.query.search.length > 0) {
-                    const pageTitle = searchData.query.search[0].title;
-                    result.wikiPageUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(pageTitle.replace(/ /g, '_'))}`;
-                }
-            } catch (error) {
-                console.error('Error fetching Wikipedia link:', error);
-            }
+        } catch (error) {
+            console.error('Error fetching Wikipedia data:', error);
         }
 
         return result;
+    }
+
+    coverUrl(album) {
+        return album.cover ? `https://coverartarchive.org/${album.cover}/front-500` : null;
     }
 
     // Discogs exports a 0 when it doesn't know the year.
