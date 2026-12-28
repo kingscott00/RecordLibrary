@@ -4,7 +4,7 @@ A 1977 bedroom for browsing a vinyl collection exported from Discogs: wood panel
 
 ## Features
 
-- **The Wall**: Every artist is a one-of-a-kind poster, ticket stub or patch. More records means a bigger poster. Drag, swipe or use the mouse wheel to walk along it.
+- **The Wall**: Every artist is a one-of-a-kind poster, ticket stub or patch. More records means a bigger poster, and the big names get a real photo printed in the poster's own inks. Drag, swipe or use the mouse wheel to walk along it.
 - **The Shelf**: The other view of the wall. Every record is a spine, A to Z by artist and then by when the album first came out, with jazz and modern records in their own piles
 - **The Receiver**: The tuner dial is the wall's scrollbar, next to the folder filter (including Everything But Classical), the Posters/Shelf buttons, and search
 - **The Carpet**: The selected artist's albums, dealt out as record sleeves
@@ -40,6 +40,7 @@ A 1977 bedroom for browsing a vinyl collection exported from Discogs: wood panel
 - `app.js`: loads the collection and handles filtering, selection, and cover lookups
 - `art.js`: draws the posters and sleeves, seeded by name so each one stays the same
 - `room.js`: hangs the wall and runs the tuner, lights, lava lamp, and cat
+- `photos/`: band photos, their poster versions, and `photos.js`, which lists them (see `photos/CREDITS.md`)
 - `fonts/`: open-licensed fonts (see `fonts/LICENSES.txt`)
 
 ## Data Source
