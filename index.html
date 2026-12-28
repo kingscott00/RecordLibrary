@@ -30,6 +30,7 @@
 
             <div class="wall-scroller" id="wallScroller">
                 <ul id="artistList" class="artist-list"></ul>
+                <ul id="shelf" class="shelf" aria-label="Records on the shelf" hidden></ul>
             </div>
 
             <button type="button" class="lava-lamp" id="lavaLamp" aria-label="Change the lava lamp colour">
@@ -86,7 +87,15 @@
                     <label for="folderFilter">Folder</label>
                     <select id="folderFilter">
                         <option value="all">All Records</option>
+                        <option value="not-classical">Everything But Classical</option>
                     </select>
+                </div>
+                <div class="control view-control" role="group" aria-label="View">
+                    <span class="view-label" aria-hidden="true">View</span>
+                    <div class="push-buttons">
+                        <button type="button" id="viewPosters" aria-pressed="true">Posters</button>
+                        <button type="button" id="viewShelf" aria-pressed="false">Shelf</button>
+                    </div>
                 </div>
                 <div class="tuner">
                     <div class="tuner-glass">

@@ -6,7 +6,8 @@ class VinylCollectionApp {
         this.selectedArtist = null;
         this.selectedAlbum = null;
         this.folders = new Set();
-        this.currentFolder = 'all';
+        this.currentFolder = this.recall('folder', 'all');
+        this.view = this.recall('view', 'posters');
         this.albumCache = new Map(); // release id -> cover and links already looked up
 
         this.init();
@@ -19,8 +20,17 @@ class VinylCollectionApp {
         await this.loadData();
         this.setupEventListeners();
         this.populateFolderFilter();
-        this.renderArtists();
-        this.updateRecordCount();
+        this.setView(this.view);
+        this.filterByFolder();
+    }
+
+    // Small preferences that survive a reload.
+    recall(key, fallback) {
+        try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
+    }
+
+    remember(key, value) {
+        try { localStorage.setItem(key, value); } catch (e) { /* private mode */ }
     }
 
     async loadData() {
@@ -28,6 +38,8 @@ class VinylCollectionApp {
             const response = await fetch('scottking11-collection-20251121-1936.csv');
             const csvText = await response.text();
             this.records = this.parseCSV(csvText);
+            await this.addOriginalReleases();
+            this.organise();
             this.filteredRecords = [...this.records];
 
             // Extract unique folders
@@ -40,6 +52,49 @@ class VinylCollectionApp {
             console.error('Error loading data:', error);
             alert('Error loading vinyl collection data. Please check the console for details.');
         }
+    }
+
+    // Discogs exports the date of the pressing. When the album first came out
+    // lives in its own file, so a new export never overwrites it.
+    async addOriginalReleases() {
+        const dates = new Map();
+        try {
+            const response = await fetch('original-release-dates.csv');
+            if (response.ok) {
+                this.parseCSV(await response.text()).forEach(row => dates.set(row.release_id, row['Original Release']));
+            }
+        } catch (error) {
+            console.error('Error loading original release dates:', error);
+        }
+        this.records.forEach(record => {
+            record.original = dates.get(record.release_id) || '';
+            record.sortDate = record.original || (this.releaseYear(record) === 'Unknown' ? '9999' : record.Released);
+            record.albumYear = record.original ? record.original.slice(0, 4) : this.releaseYear(record);
+        });
+    }
+
+    // Put everything in shelf order and work out where each record lives:
+    // the main A-Z run, the jazz pile, the modern pile, or with the classical.
+    organise() {
+        const byArtist = new Map();
+        this.records.forEach(record => {
+            if (!byArtist.has(record.Artist)) byArtist.set(record.Artist, []);
+            byArtist.get(record.Artist).push(record);
+        });
+
+        byArtist.forEach((albums, artist) => {
+            albums.sort((a, b) => a.sortDate.localeCompare(b.sortDate) || (a.Released || '').localeCompare(b.Released || '') || a.Title.localeCompare(b.Title));
+            const jazz = albums.some(album => album.CollectionFolder === 'Jazz');
+            const modern = albums[0].albumYear !== 'Unknown' && albums[0].sortDate >= '1990';
+            albums.forEach((album, index) => {
+                album.style = PosterArt.sleeve(album, index);
+                album.spot = album.CollectionFolder === 'Classical' ? 'classical' : jazz ? 'jazz' : modern ? 'modern' : 'shelf';
+            });
+        });
+
+        this.records = Array.from(byArtist.keys())
+            .sort((a, b) => a.localeCompare(b))
+            .flatMap(artist => byArtist.get(artist));
     }
 
     parseCSV(csvText) {
@@ -95,6 +150,7 @@ class VinylCollectionApp {
         // Folder filter
         document.getElementById('folderFilter').addEventListener('change', (e) => {
             this.currentFolder = e.target.value;
+            this.remember('folder', this.currentFolder);
             this.filterByFolder();
             Room.lookUp();
         });
@@ -103,6 +159,13 @@ class VinylCollectionApp {
         document.getElementById('artistSearch').addEventListener('input', (e) => {
             this.filterArtists(e.target.value);
             Room.lookUp();
+        });
+
+        ['posters', 'shelf'].forEach(view => {
+            document.getElementById(view === 'shelf' ? 'viewShelf' : 'viewPosters').addEventListener('click', () => {
+                this.setView(view);
+                Room.lookUp();
+            });
         });
 
         // Mobile navigation - Back buttons
@@ -151,11 +214,29 @@ class VinylCollectionApp {
             option.textContent = folder;
             select.appendChild(option);
         });
+
+        // A remembered folder may be gone from a newer export.
+        select.value = this.currentFolder;
+        if (select.selectedIndex < 0) select.value = this.currentFolder = 'all';
+    }
+
+    setView(view) {
+        this.view = view === 'shelf' ? 'shelf' : 'posters';
+        this.remember('view', this.view);
+        const shelf = this.view === 'shelf';
+        document.getElementById('viewShelf').setAttribute('aria-pressed', String(shelf));
+        document.getElementById('viewPosters').setAttribute('aria-pressed', String(!shelf));
+        document.getElementById('artistSearch').placeholder = shelf ? 'Search records...' : 'Search artists...';
+        document.getElementById('artistsHeading').textContent = shelf ? 'Shelf' : 'Artists';
+        document.getElementById('backToAlbums').textContent = shelf ? '← Back to the Shelf' : '← Back to Artists';
+        Room.setView(this.view);
     }
 
     filterByFolder() {
         if (this.currentFolder === 'all') {
             this.filteredRecords = [...this.records];
+        } else if (this.currentFolder === 'not-classical') {
+            this.filteredRecords = this.records.filter(record => record.CollectionFolder !== 'Classical');
         } else {
             this.filteredRecords = this.records.filter(
                 record => record.CollectionFolder === this.currentFolder
@@ -175,24 +256,22 @@ class VinylCollectionApp {
 
     filterArtists(searchTerm) {
         const term = searchTerm.toLowerCase();
-        const items = document.querySelectorAll('#artistList .artist-item');
         let matches = 0;
 
-        items.forEach(item => {
+        document.querySelectorAll('#artistList .artist-item, #shelf .spine').forEach(item => {
             item.hidden = !item.dataset.search.includes(term);
             if (!item.hidden) matches++;
         });
 
         this.showNoArtists(matches === 0);
         Room.scroller.scrollLeft = 0;
-        Room.hang();
+        Room.arrange();
     }
 
     showNoArtists(show) {
-        const artistList = document.getElementById('artistList');
-        const note = artistList.querySelector('.no-artists');
-        if (note) note.remove();
-        if (show) artistList.insertAdjacentHTML('beforeend', '<li class="no-artists">No artists found</li>');
+        document.querySelectorAll('.no-artists').forEach(note => note.remove());
+        if (show) document.getElementById('artistList').insertAdjacentHTML('beforeend', '<li class="no-artists">No artists found</li>');
+        if (show) document.getElementById('shelf').insertAdjacentHTML('beforeend', '<li class="no-artists">No records found</li>');
     }
 
     getArtists() {
@@ -221,6 +300,8 @@ class VinylCollectionApp {
             artistList.appendChild(li);
         });
 
+        Room.fillShelf(this.filteredRecords, album => this.pullFromShelf(album));
+
         // Keeps the current search applied and hangs the posters.
         this.filterArtists(document.getElementById('artistSearch').value);
     }
@@ -240,6 +321,20 @@ class VinylCollectionApp {
 
         this.navigateToPane('albums');
         this.showFloor();
+    }
+
+    // Taking a record off the shelf puts it straight on the turntable, with the
+    // rest of that artist's albums on the carpet.
+    pullFromShelf(album) {
+        const albums = this.filteredRecords.filter(record => record.Artist === album.Artist);
+        this.selectedArtist = album.Artist;
+        document.querySelectorAll('.artist-item').forEach(el => {
+            const active = el.dataset.search === album.Artist.toLowerCase();
+            el.classList.toggle('active', active);
+            el.querySelector('button').setAttribute('aria-pressed', String(active));
+        });
+        this.renderAlbums(albums);
+        this.selectAlbum(album, document.getElementById('albumList').children[albums.indexOf(album)]);
     }
 
     renderAlbums(albums) {
@@ -264,7 +359,7 @@ class VinylCollectionApp {
 
         albums.forEach((album, index) => {
             const card = document.createElement('button');
-            const style = PosterArt.sleeve(album, index);
+            const style = album.style;
             const cached = this.albumCache.get(album.release_id);
             const r = PosterArt.random(album.Title);
             card.type = 'button';
@@ -273,7 +368,7 @@ class VinylCollectionApp {
             card.style.setProperty('--drop', `${r.range(-7, 9).toFixed(0)}px`);
             card.style.setProperty('--deal', `${index * 45}ms`);
 
-            const year = this.releaseYear(album);
+            const year = album.albumYear;
 
             card.innerHTML = `
                 <span class="vinyl" aria-hidden="true"></span>
@@ -318,6 +413,7 @@ class VinylCollectionApp {
             card.setAttribute('aria-pressed', String(active));
         });
 
+        Room.markSpine(album);
         this.renderAlbumDetails(album, cardElement);
 
         this.navigateToPane('details');
@@ -363,6 +459,7 @@ class VinylCollectionApp {
         const detailsPane = document.getElementById('albumDetails');
 
         if (!album) {
+            Room.markSpine(null);
             detailsPane.className = 'album-details';
             detailsPane.innerHTML = this.turntable('no-disc', '') + `
                 <div class="notebook"><div class="page"><p class="empty-state">Select an album to view details</p>
@@ -377,8 +474,7 @@ class VinylCollectionApp {
                 <dt class="detail-label">${label}</dt>
                 <dd class="detail-value">${value}</dd>
             </div>`;
-        const index = card ? Array.from(card.parentElement.children).indexOf(card) : 0;
-        const style = PosterArt.sleeve(album, index);
+        const style = album.style;
         const art = PosterArt.draw(style.scene, album.Title, 'xMidYMid');
         const discogsLink = album.release_id
             ? `<a href="https://www.discogs.com/release/${encodeURIComponent(album.release_id)}" target="_blank" rel="noopener" class="wikipedia-link">View on Discogs</a>` : '';
@@ -404,7 +500,8 @@ class VinylCollectionApp {
                     ${row('Artist', this.escapeHtml(album.Artist))}
                     ${row('Title', this.escapeHtml(album.Title))}
                     ${row('Label', this.escapeHtml(album.Label))}
-                    ${row('Released', this.escapeHtml(this.releaseYear(album)))}
+                    ${album.original ? row('First Released', this.escapeHtml(this.niceDate(album.original))) : ''}
+                    ${row('This Pressing', this.escapeHtml(this.releaseYear(album)))}
                     ${row('Format', this.escapeHtml(album.Format))}
                     ${row('Catalog #', this.escapeHtml(album['Catalog#']))}
                     ${row('Folder', this.escapeHtml(album.CollectionFolder))}
@@ -555,6 +652,14 @@ class VinylCollectionApp {
     // Discogs exports a 0 when it doesn't know the year.
     releaseYear(album) {
         return album.Released && album.Released !== '0' ? album.Released : 'Unknown';
+    }
+
+    // "1976-02-13" -> "February 13, 1976", and "1976-02" or "1976" as far as they go.
+    niceDate(date) {
+        const [year, month, day] = date.split('-').map(Number);
+        if (!month) return String(year);
+        const options = day ? { year: 'numeric', month: 'long', day: 'numeric' } : { year: 'numeric', month: 'long' };
+        return new Date(year, month - 1, day || 1).toLocaleDateString('en-US', options);
     }
 
     getConditionClass(condition) {

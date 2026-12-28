@@ -6,6 +6,8 @@ const Room = (() => {
     const scroller = $('wallScroller');
     const list = $('artistList');
     const tuner = $('tuner');
+    const shelf = $('shelf');
+    let view = 'posters';
 
     // --- Shag carpet, one yarn at a time -----------------------------------
     const carpets = {};
@@ -369,7 +371,7 @@ const Room = (() => {
                 li.style.zIndex = p.layer;
                 li.style.transform = `translate(${px.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(p.size === 'headliner' ? p.tilt * 0.45 : p.tilt).toFixed(2)}deg)`;
                 letterPoster(li, w, h);
-                hung.push({ artist: p.artist, label: p.words.headline, count: li.querySelector('.artist-count b').textContent, x: px + w / 2 });
+                hung.push({ mark: initial(p.artist), label: p.words.headline, x: px + w / 2 });
                 y += h + gap;
             });
             x += col.w + 1;
@@ -387,25 +389,150 @@ const Room = (() => {
         followScroll();
     }
 
+    // --- The shelf ---------------------------------------------------------------
+    // Same scroller, same tuner, but every record is a spine: A to Z by artist,
+    // then by when the album first came out. Jazz and modern records lie in
+    // piles, because that's how they're kept.
+    const PILE_HEIGHT = 11;
+    const spots = {
+        shelf: { name: 'A to Z', mark: '' },
+        jazz: { name: 'Jazz Pile', mark: 'Jazz', pile: true },
+        modern: { name: 'Modern Pile', mark: '90s+', pile: true },
+        classical: { name: 'Classical', mark: 'Classical' }
+    };
+
+    function makeSpine(album, pull) {
+        const button = document.createElement('button');
+        const discs = Math.min(4, Number((album.Format.match(/^(\d+)x/) || [0, 1])[1]) || 1);
+        const { font } = PosterArt.pickStyle(album.Artist, album.CollectionFolder);
+        button.type = 'button';
+        button.className = `spine pal-${album.style.palette} print-${PosterArt.hash(album.Title) % 4}`;
+        button.style.setProperty('--discs', discs);
+        button.dataset.search = `${album.Artist} ${album.Title}`.toLowerCase();
+        button.dataset.mark = album.spot === 'shelf' ? initial(album.Artist) : spots[album.spot].mark;
+        button.title = `${album.Artist} – ${album.Title} (${album.albumYear})`;
+        button.setAttribute('aria-label', `${album.Artist}, ${album.Title}, ${album.albumYear}`);
+        button.innerHTML = '<span class="spine-artist"></span><span class="spine-title"></span><span class="spine-year"></span>';
+        const [artist, title, year] = button.children;
+        artist.textContent = posterWords(album.Artist, album.CollectionFolder).headline;
+        artist.style.fontFamily = `"${font}", "Righteous", sans-serif`;
+        title.textContent = album.Title;
+        if (artist.textContent.length > 17) artist.classList.add('long');
+        if (album.Title.length > 21) title.classList.add('long');
+        year.textContent = album.albumYear === 'Unknown' ? '?' : album.albumYear;
+        button.addEventListener('click', () => pull(album));
+        button.album = album;
+        return button;
+    }
+
+    function fillShelf(records, pull) {
+        shelf.innerHTML = '';
+        Object.entries(spots).forEach(([spot, { name, pile }]) => {
+            const albums = records.filter(album => album.spot === spot);
+            if (!albums.length) return;
+            const section = document.createElement('li');
+            section.className = `shelf-section ${pile ? 'is-pile' : 'is-row'} spot-${spot}`;
+            section.innerHTML = `<h3 class="shelf-label">${name}</h3>`;
+            if (pile) {
+                // Read each pile from the top down.
+                for (let i = 0; i < albums.length; i += PILE_HEIGHT) {
+                    const stack = document.createElement('div');
+                    stack.className = 'stack';
+                    albums.slice(i, i + PILE_HEIGHT).forEach(album => {
+                        const spine = makeSpine(album, pull);
+                        const r = PosterArt.random(album.Title);
+                        spine.style.setProperty('--nudge', `${r.int(-9, 9)}px`);
+                        stack.appendChild(spine);
+                    });
+                    section.appendChild(stack);
+                }
+            } else {
+                let previous = '';
+                albums.forEach(album => {
+                    const letter = initial(album.Artist);
+                    if (letter !== previous) {
+                        const divider = document.createElement('span');
+                        divider.className = 'divider';
+                        divider.setAttribute('aria-hidden', 'true');
+                        divider.innerHTML = `<b>${letter}</b>`;
+                        section.appendChild(divider);
+                        previous = letter;
+                    }
+                    section.appendChild(makeSpine(album, pull));
+                });
+            }
+            shelf.appendChild(section);
+        });
+    }
+
+    // After a search, put away empty stacks, sections and letter tabs.
+    function tidyShelf() {
+        shelf.querySelectorAll('.stack, .shelf-section').forEach(el => { el.hidden = !el.querySelector('.spine:not([hidden])'); });
+        shelf.querySelectorAll('.divider').forEach(divider => {
+            let el = divider.nextElementSibling;
+            while (el && el.matches('.spine[hidden]')) el = el.nextElementSibling;
+            divider.hidden = !el || !el.matches('.spine');
+        });
+        const origin = shelf.getBoundingClientRect().left;
+        hung = Array.from(shelf.querySelectorAll('.spine:not([hidden])')).map(spine => {
+            const box = spine.getBoundingClientRect();
+            const { album } = spine;
+            return { mark: spine.dataset.mark, label: `${album.albumYear} ${album.Title}`, x: box.left - origin + box.width / 2 };
+        });
+        printDial();
+        followScroll();
+    }
+
+    function markSpine(album) {
+        shelf.querySelectorAll('.spine').forEach(spine => {
+            const active = spine.album === album;
+            spine.classList.toggle('active', active);
+            spine.setAttribute('aria-pressed', String(active));
+        });
+    }
+
+    function setView(next) {
+        view = next;
+        list.hidden = view === 'shelf';
+        shelf.hidden = view !== 'shelf';
+        scroller.scrollLeft = 0;
+        arrange();
+    }
+
+    function arrange() {
+        if (!scroller.clientHeight) return;
+        if (view === 'shelf') tidyShelf(); else hang();
+    }
+
     // --- The tuner is the wall's scrollbar --------------------------------------
+    const initial = artist => (/^[a-z]/i.test(artist) ? artist[0].toUpperCase() : '#');
     const travel = () => scroller.scrollWidth - scroller.clientWidth;
+
+    // The needle reads the wall from edge to edge, so both ends can be reached.
+    const underNeedle = at => scroller.scrollLeft + scroller.clientWidth * (0.12 + at * 0.76);
 
     function printDial() {
         const holder = $('tunerLetters');
         const width = holder.clientWidth || 1;
         const max = travel();
-        let html = '', last = -99, previous = '';
-        hung.slice().sort((a, b) => a.artist.localeCompare(b.artist)).forEach(({ artist, x }) => {
-            const letter = /^[a-z]/i.test(artist) ? artist[0].toUpperCase() : '#';
-            if (letter === previous) return;
-            previous = letter;
-            const at = max > 0 ? Math.min(1, Math.max(0, (x - scroller.clientWidth / 2) / max)) : 0;
-            const px = at * width;
-            if (px - last < 13) return;
-            last = px;
-            html += `<span style="left:${(at * 100).toFixed(2)}%">${letter}</span>`;
+        const view = scroller.clientWidth;
+
+        // Letters mark where they start; whole piles are marked in the middle.
+        const places = new Map();
+        hung.forEach(({ mark, x }) => places.set(mark, (places.get(mark) || []).concat(x)));
+        const marks = Array.from(places, ([mark, xs]) => {
+            const x = mark.length > 1 ? (xs[0] + xs[xs.length - 1]) / 2 : xs[0];
+            const at = Math.min(1, Math.max(0, (x - view * 0.12) / (max + view * 0.76)));
+            const half = mark.length > 1 ? 1 + mark.length * 4 : 7.4;
+            return { mark, at, half, px: Math.min(width - half + 6, at * width) };
         });
-        holder.innerHTML = max > 0 ? html : '';
+
+        // Print the words first, then whichever letters still fit.
+        const printed = [];
+        marks.sort((a, b) => b.mark.length - a.mark.length || a.px - b.px).forEach(m => {
+            if (printed.every(p => Math.abs(p.px - m.px) >= p.half + m.half - 2)) printed.push(m);
+        });
+        holder.innerHTML = max > 0 ? printed.map(m => `<span style="left:${(m.px / width * 100).toFixed(2)}%">${m.mark}</span>`).join('') : '';
         tuner.disabled = max <= 0;
     }
 
@@ -419,8 +546,7 @@ const Room = (() => {
         const at = max > 0 ? Math.min(1, scroller.scrollLeft / max) : 0;
         tuner.value = Math.round(at * 1000);
         root.style.setProperty('--tune', at.toFixed(4));
-        // Read the poster under the needle, sweeping edge to edge so the ends are reachable.
-        const eye = scroller.scrollLeft + scroller.clientWidth * (0.12 + at * 0.76);
+        const eye = underNeedle(at);
         let nearest = null;
         hung.forEach(p => { if (!nearest || Math.abs(p.x - eye) < Math.abs(nearest.x - eye)) nearest = p; });
         $('tunerStation').textContent = nearest ? nearest.label : 'No signal';
@@ -489,7 +615,7 @@ const Room = (() => {
                 if (size === lastSize || !scroller.clientHeight) return;
                 lastSize = size;
                 const at = travel() > 0 ? scroller.scrollLeft / travel() : 0;
-                hang();
+                arrange();
                 hangLights();
                 scroller.scrollLeft = at * travel();
             }, 80);
@@ -521,8 +647,8 @@ const Room = (() => {
         setupToys();
         // Lettering is measured, so hang again once the real fonts arrive.
         const fonts = ['Shrikhand', 'Righteous', 'Caprasimo', 'Spicy Rice', 'Fascinate', 'Ribeye', 'New Rocker', 'Rye', 'Limelight', 'Cinzel Decorative', 'Berkshire Swash'];
-        if (document.fonts) Promise.allSettled(fonts.map(f => document.fonts.load(`20px "${f}"`))).then(hang);
+        if (document.fonts) Promise.allSettled(fonts.map(f => document.fonts.load(`20px "${f}"`))).then(arrange);
     }
 
-    return { setup, makePoster, hang, returnToWall, lookUp, scroller };
+    return { setup, makePoster, arrange, setView, fillShelf, markSpine, returnToWall, lookUp, scroller };
 })();

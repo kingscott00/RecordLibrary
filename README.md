@@ -5,9 +5,10 @@ A 1977 bedroom for browsing a vinyl collection exported from Discogs: wood panel
 ## Features
 
 - **The Wall**: Every artist is a one-of-a-kind poster, ticket stub or patch. More records means a bigger poster. Drag, swipe or use the mouse wheel to walk along it.
-- **The Receiver**: The tuner dial is the wall's scrollbar, next to the folder filter and artist search
+- **The Shelf**: The other view of the wall. Every record is a spine, A to Z by artist and then by when the album first came out, with jazz and modern records in their own piles
+- **The Receiver**: The tuner dial is the wall's scrollbar, next to the folder filter (including Everything But Classical), the Posters/Shelf buttons, and search
 - **The Carpet**: The selected artist's albums, dealt out as record sleeves
-- **The Turntable and Notebook**: The selected album spins as a picture disc, with its details in a spiral notebook
+- **The Turntable and Notebook**: The selected album spins as a picture disc, with its details in a spiral notebook, including both the original release date and the year of the pressing
 - **Blacklight Mode**: Flip the light switch and everything glows
 - **Cover Art and Links**: Covers from Discogs or Wikipedia, with links to both
 - **Works Everywhere**: Desktop, iPad, and phone (one spot in the room at a time)
@@ -31,7 +32,7 @@ A 1977 bedroom for browsing a vinyl collection exported from Discogs: wood panel
 
 1. **Pick a folder** on the receiver to filter by genre
 2. **Browse the wall**, or turn the tuner to jump to a letter
-3. **Click a poster** to put that artist's albums on the carpet
+3. **Click a poster** to put that artist's albums on the carpet, or press **Shelf** and pull out a spine
 4. **Click a sleeve** to play it and read its details
 
 ## Files
@@ -43,7 +44,16 @@ A 1977 bedroom for browsing a vinyl collection exported from Discogs: wood panel
 
 ## Data Source
 
-The collection data is loaded from `scottking11-collection-20251121-1936.csv`, exported from Discogs.
+The collection data is loaded from `scottking11-collection-20251121-1936.csv`, exported from Discogs. Its `Released` column is the date of the pressing.
+
+When each album first came out is in `original-release-dates.csv`, matched by `release_id`. Dates can be `1976`, `1976-02`, or `1976-02-13`. Records that aren't listed, or have no date there (most of the classical ones), use the pressing year instead. After a new Discogs export, add a line for each new record.
+
+Where a record sits on the shelf:
+
+- **Classical**: anything in the Classical folder
+- **Jazz pile**: any artist with a record in the Jazz folder
+- **Modern pile**: artists whose earliest record here came out in 1990 or later
+- **A to Z**: everything else
 
 ## Technologies
 
