@@ -14,20 +14,28 @@ All photos come from Wikimedia Commons. Each was resized, and some were cropped.
 | Deep Purple | [Deep Purple, from a 1975 press photo](https://commons.wikimedia.org/wiki/File:Deep_Purple_(1975).jpg) | Thames | Public domain |
 | Eagles | [The Eagles, 1975](https://commons.wikimedia.org/wiki/File:Eagles_1975_press_photo.png) | Asylum Records | Public domain |
 | Emerson, Lake & Palmer | [Emerson, Lake & Palmer meeting the press in Toronto, February 1978](https://commons.wikimedia.org/wiki/File:Emerson_Lake_and_Palmer_band_photo.jpg) | Jean-Luc | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |
+| Eric Clapton | [Eric Clapton in San Bernardino, August 1975](https://commons.wikimedia.org/wiki/File:Eric-Clapton_1975.jpg) | Matt Gibbons | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
 | Fleetwood Mac | [Fleetwood Mac, 1977, from an ad for Rumours](https://commons.wikimedia.org/wiki/File:Fleetwood_Mac_Rumours_trade_ad_Billboard_1977.jpg) | Warner Bros. Records | Public domain |
 | Focus | [Focus on Dutch TV’s TopPop, April 1974](https://commons.wikimedia.org/wiki/File:Focus_-_TopPop_1974_6.png) | AVRO | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| Foo Fighters | [Dave Grohl of Foo Fighters in Dublin, August 2019](https://commons.wikimedia.org/wiki/File:FoosDublin210819-2_(48620472807)_(cropped).jpg) | Raphael Pour-Hashemi | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
 | Frank Zappa | [Frank Zappa, March 1973](https://commons.wikimedia.org/wiki/File:Frank_Zappa_1973.JPG) | Jay L. Handler | Public domain |
+| Garth Brooks | [Garth Brooks on his World Tour, 2015](https://commons.wikimedia.org/wiki/File:Garth_Brooks_on_World_Tour_(crop).png) | Bojars, Wikimedia Commons | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
 | Genesis | [Genesis, 1971, in the Nursery Cryme days](https://commons.wikimedia.org/wiki/File:Genesis_%22Nursery_Cryme%22_1971_Buddah_press_photo.jpg) | Buddah Records | Public domain |
+| George Harrison | [George Harrison visiting the White House, December 1974](https://commons.wikimedia.org/wiki/File:George_Harrison_1974_edited.jpg) | David Hume Kennerly, White House | Public domain |
 | The Grateful Dead | [The Grateful Dead, 1970, from an ad for American Beauty](https://commons.wikimedia.org/wiki/File:Grateful_Dead_(1970)_(high_quality).png) | Herb Greene | Public domain |
 | Jeff Beck | [Jeff Beck in Amsterdam, July 1979](https://commons.wikimedia.org/wiki/File:Jeff_Beck_in_Amsterdam_1979.jpg) | Chris Hakkens | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |
 | Jeff Beck Group | [The Jeff Beck Group, from a 1970 ad](https://commons.wikimedia.org/wiki/File:Jeff_Beck_Group_1970.png) | Unknown photographer | Public domain |
 | Jethro Tull | [Jethro Tull in Hamburg, March 1973](https://commons.wikimedia.org/wiki/File:Jethro_Tull_070373_003.jpg) | Heinrich Klaffs | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |
 | The Jimi Hendrix Experience | [The Jimi Hendrix Experience, 1968](https://commons.wikimedia.org/wiki/File:1968_The_Jimi_Hendrix_Experience.jpg) | Reprise Records | Public domain |
+| John Coltrane | [John Coltrane, 1960s](https://commons.wikimedia.org/wiki/File:John_Coltrane_playing_sax.jpg) | Impulse! Records | Public domain |
+| John Lennon | [John Lennon in Los Angeles, September 1974](https://commons.wikimedia.org/wiki/File:John_Lennon,_1974_(restored_cropped).jpg) | Tony Barnard, Los Angeles Times | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Joni Mitchell | [Joni Mitchell on stage, 1983](https://commons.wikimedia.org/wiki/File:Joni_Mitchell_1983.jpg) | Capannelle | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
 | Journey | [Journey, 1979](https://commons.wikimedia.org/wiki/File:Journey_1979.jpg) | Columbia Records | Public domain |
 | King Crimson | [Robert Fripp of King Crimson, 1973 or 1974](https://commons.wikimedia.org/wiki/File:Robert_Fripp_2.jpg) | Jim Summaria | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | Led Zeppelin | [Led Zeppelin, 1971: John Paul Jones, Jimmy Page, John Bonham and Robert Plant](https://commons.wikimedia.org/wiki/File:Led_Zeppelin_-_promotional_image_(1971).jpg) | Atlantic Records | Public domain |
 | Miles Davis | [Miles Davis, 1950s](https://commons.wikimedia.org/wiki/File:Miles_Davis_by_Palumbo.jpg) | Tom Palumbo | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) |
 | The Mothers | [Frank Zappa of The Mothers, in Oslo, January 1977](https://commons.wikimedia.org/wiki/File:Zappa_16011977_01_300.jpg) | Helge Øverås | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Neil Young With Crazy Horse | [Neil Young in Austin, November 1976](https://commons.wikimedia.org/wiki/File:Neil_Young_1976_closeup.jpg) | Mark Estabrook | Free to use with credit |
 | Pink Floyd | [Pink Floyd, 1971: Roger Waters, Nick Mason, David Gilmour and Richard Wright](https://commons.wikimedia.org/wiki/File:Pink_Floyd,_1971_(HQ).jpg) | Capitol Records | Public domain |
 | Rick Wakeman | [Rick Wakeman, 1975](https://commons.wikimedia.org/wiki/File:Rick_wakeman_pelo_1975.jpg) | Pelo magazine | Public domain |
 | The Rolling Stones | [The Rolling Stones, 1965](https://commons.wikimedia.org/wiki/File:Rolling_Stones_1965.jpg) | London Records | Public domain |
