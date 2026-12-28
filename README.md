@@ -55,6 +55,8 @@ Where a record sits on the shelf:
 - **Modern pile**: artists whose earliest record here came out in 1990 or later
 - **A to Z**: everything else
 
+Artists are filed by their name as printed, ignoring a leading "The", so The Beatles are under B.
+
 ## Technologies
 
 - Pure HTML, CSS, and JavaScript (no frameworks required)

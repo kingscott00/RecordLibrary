@@ -93,7 +93,7 @@ class VinylCollectionApp {
         });
 
         this.records = Array.from(byArtist.keys())
-            .sort((a, b) => a.localeCompare(b))
+            .sort((a, b) => Room.filedAs(a).localeCompare(Room.filedAs(b)))
             .flatMap(artist => byArtist.get(artist));
     }
 
@@ -287,7 +287,7 @@ class VinylCollectionApp {
 
         return Array.from(artistMap.entries())
             .map(([artist, albums]) => ({ artist, albums }))
-            .sort((a, b) => a.artist.localeCompare(b.artist));
+            .sort((a, b) => Room.filedAs(a.artist).localeCompare(Room.filedAs(b.artist)));
     }
 
     renderArtists() {

@@ -505,7 +505,9 @@ const Room = (() => {
     }
 
     // --- The tuner is the wall's scrollbar --------------------------------------
-    const initial = artist => (/^[a-z]/i.test(artist) ? artist[0].toUpperCase() : '#');
+    // The Beatles are filed under B.
+    const filedAs = artist => artist.replace(/^the\s+/i, '');
+    const initial = artist => (/^[a-z]/i.test(filedAs(artist)) ? filedAs(artist)[0].toUpperCase() : '#');
     const travel = () => scroller.scrollWidth - scroller.clientWidth;
 
     // The needle reads the wall from edge to edge, so both ends can be reached.
@@ -650,5 +652,5 @@ const Room = (() => {
         if (document.fonts) Promise.allSettled(fonts.map(f => document.fonts.load(`20px "${f}"`))).then(arrange);
     }
 
-    return { setup, makePoster, arrange, setView, fillShelf, markSpine, returnToWall, lookUp, scroller };
+    return { setup, makePoster, arrange, filedAs, setView, fillShelf, markSpine, returnToWall, lookUp, scroller };
 })();
