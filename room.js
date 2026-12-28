@@ -238,6 +238,13 @@ const Room = (() => {
         return { headline: clean, support: '' };
     }
 
+    // A photo printed in the poster's own inks: two stencils over a pale ground,
+    // so it changes colour with the blacklight like everything else.
+    function photoPrint({ file, focus = '50% 30%' }) {
+        const ink = layer => `<i class="ink-${layer}" style="-webkit-mask-image:url('photos/${file}-${layer}.webp');mask-image:url('photos/${file}-${layer}.webp');-webkit-mask-position:${focus};mask-position:${focus}"></i>`;
+        return `<span class="art photo-print" aria-hidden="true">${ink('mid')}${ink('dark')}</span>`;
+    }
+
     function makePoster({ artist, albums }) {
         const count = albums.length;
         const folder = albums[0].CollectionFolder;
@@ -245,8 +252,9 @@ const Room = (() => {
         const words = posterWords(artist, folder);
         const r = style.r;
 
+        const photo = BandPhotos[artist];
         let form = 'poster';
-        if (count === 1) {
+        if (count === 1 && !photo) {
             const roll = r();
             if (words.support) form = roll < 0.6 ? 'ticket' : 'poster';
             else if (roll < 0.3) form = 'ticket';
@@ -269,7 +277,7 @@ const Room = (() => {
                         <span class="artist-name"></span>
                         ${words.support ? '<span class="artist-support"></span>' : ''}
                     </span>
-                    ${PosterArt.draw(style.scene, artist, layout === 'name-top' ? 'xMidYMax' : 'xMidYMid')}
+                    ${photo ? photoPrint(photo) : PosterArt.draw(style.scene, artist, layout === 'name-top' ? 'xMidYMax' : 'xMidYMid')}
                 </span>
                 <span class="artist-count"><b>${count}</b><span class="visually-hidden"> ${count === 1 ? 'record' : 'records'}</span></span>
             </button>`;

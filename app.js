@@ -337,9 +337,30 @@ class VinylCollectionApp {
         this.selectAlbum(album, document.getElementById('albumList').children[albums.indexOf(album)]);
     }
 
+    // A real photo of the band, taped above their records.
+    renderBandPhoto(artist) {
+        const figure = document.getElementById('bandPhoto');
+        const photo = BandPhotos[artist];
+        figure.hidden = !photo;
+        figure.innerHTML = '';
+        if (!photo) return;
+
+        const license = photo.licenseUrl
+            ? `<a href="${this.escapeHtml(photo.licenseUrl)}" target="_blank" rel="noopener">${this.escapeHtml(photo.license)}</a>`
+            : this.escapeHtml(photo.license);
+        figure.innerHTML = `
+            <img src="photos/${photo.file}.webp" width="${photo.width}" height="${photo.height}" alt="${this.escapeHtml(photo.caption)}">
+            <figcaption>
+                <span class="photo-caption">${this.escapeHtml(photo.caption)}</span>
+                <span class="photo-credit">Photo: <a href="${this.escapeHtml(photo.source)}" target="_blank" rel="noopener">${this.escapeHtml(photo.by)}</a> · ${license}</span>
+            </figcaption>`;
+    }
+
     renderAlbums(albums) {
         const albumList = document.getElementById('albumList');
         const heading = document.getElementById('albumsHeading');
+
+        this.renderBandPhoto(albums.length ? albums[0].Artist : null);
 
         if (albums.length === 0) {
             heading.textContent = 'Albums';
